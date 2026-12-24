@@ -13,7 +13,7 @@
     {
       "id": "group-transfers",
       "num": "01",
-      "title": "מעברי קבוצות לימוד",
+      "title": "מעברי קבוצות לימוד בתיכון",
       "desc": "דיווח העברת חניך למזכירות",
       "url": "https://ramibarr-prog.github.io/schoolDashboard/?mode=transfer",
       "group": "daily",
@@ -67,7 +67,7 @@
       "desc": "הפעלת בחינות בע״פ ובדיקה",
       "url": "https://voice-exam-9e4c5.web.app",
       "group": "roles",
-      "badges": ["לרכזים"],
+      "badges": ["לרכזים", "למחשב"],
       "note": ""
     }
   ],

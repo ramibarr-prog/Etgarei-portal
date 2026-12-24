@@ -10,7 +10,7 @@
 html{background:var(--paper);-webkit-text-size-adjust:100%;scrollbar-gutter:stable}
 body{position:relative;background:var(--paper);color:var(--ink);font:400 16px/1.5 var(--sans);min-height:100vh;
   -webkit-tap-highlight-color:transparent}
-.grain{position:absolute;inset:0;pointer-events:none;z-index:50;
+.grain{position:absolute;inset:0;pointer-events:none;z-index:40;
   box-shadow:inset 0 0 90px rgba(120,94,52,.08)}
 .grain::before{content:"";position:absolute;inset:0;opacity:.045;mix-blend-mode:multiply;
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
@@ -18,6 +18,37 @@ body{position:relative;background:var(--paper);color:var(--ink);font:400 16px/1.
 a{color:inherit;text-decoration:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 :focus-visible{outline:2px solid var(--ochre);outline-offset:3px}
+
+/* sticky mobile install banner */
+.install-banner{position:sticky;top:0;z-index:50;background:var(--ink-forest);color:var(--paper);
+  border-bottom:2px solid var(--ochre);padding:calc(8px + env(safe-area-inset-top)) 14px 8px}
+.install-banner[hidden]{display:none}
+.install-inner{max-width:1120px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.install-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.install-title{font:700 15px/1.15 var(--serif);color:var(--paper);letter-spacing:.01em}
+.install-sub{font:400 12px/1.25 var(--sans);color:rgba(242,235,217,.82)}
+.install-hint{font:500 12px/1.3 var(--sans);color:#F6CFA6;margin-top:1px}
+.install-hint[hidden]{display:none}
+.install-controls{display:flex;align-items:center;gap:4px;flex:none}
+.install-cta{min-height:40px;padding:0 12px;background:var(--paper);color:var(--ink);border:1px solid var(--ochre);
+  font:600 13px/1 var(--sans);white-space:nowrap;transition:background .2s,color .2s}
+.install-cta:hover,.install-cta:active{background:var(--paper-alt)}
+.install-cta[hidden]{display:none}
+.install-close{min-width:40px;min-height:40px;display:inline-flex;align-items:center;justify-content:center;
+  font-size:22px;line-height:1;color:rgba(242,235,217,.78);transition:color .2s}
+.install-close:hover,.install-close:active{color:var(--paper)}
+
+/* desktop-only copy badge (shown on mobile/touch instead of arrow) */
+.copy-hint{display:none;align-items:center;gap:5px;flex:none;margin-inline-start:auto;
+  font:500 12px/1 var(--sans);letter-spacing:.06em;color:var(--ochre-dark)}
+.copy-hint svg{flex:none}
+
+/* bottom toast */
+.toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  z-index:60;background:var(--ink);color:var(--paper);border:1px solid var(--ochre);
+  padding:11px 16px;font:500 14px/1.35 var(--sans);text-align:center;max-width:min(92vw,420px);width:max-content;
+  box-shadow:0 4px 18px rgba(30,46,38,.24)}
+.toast[hidden]{display:none}
 
 /* masthead */
 .meta-bar{display:flex;justify-content:space-between;align-items:center;font:500 13px/1 var(--sans);
@@ -98,14 +129,6 @@ h1{font:900 clamp(2.8rem,6vw,5.4rem)/1.02 var(--serif);color:var(--ink-forest);l
 .orn{display:flex;justify-content:center;color:var(--sage);margin:16px 0 12px}
 .colophon-row{display:flex;align-items:center;justify-content:center;gap:16px;font:700 1rem var(--serif);color:var(--ink-forest)}
 .stamp{width:64px;height:64px;object-fit:contain;mix-blend-mode:multiply;filter:contrast(1.4) brightness(1.12);clip-path:circle(48%)}
-.install{margin-top:22px;background:var(--paper-alt);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);
-  display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 14px;font-size:14px;color:var(--ink-muted)}
-.install[hidden]{display:none}
-.install-actions{display:flex;gap:6px;flex:none}
-.install-actions button{min-height:40px;padding:0 12px;border:1px solid var(--rule-strong);color:var(--ink-forest);font-weight:500;font-size:14px}
-.install-actions #installClose{border-color:transparent;color:var(--ink-muted)}
-.install-actions button:hover{color:var(--ochre);border-color:var(--ochre)}
-.install-actions button[hidden]{display:none}
 
 /* qr */
 dialog{margin:auto;border:1px solid var(--rule-strong);background:var(--paper);color:var(--ink);padding:0;max-width:92vw}
@@ -140,6 +163,10 @@ dialog::backdrop{background:rgba(30,46,38,.55)}
   .dlink{min-height:48px;padding:12px 4px;border-bottom:1px solid var(--rule)}
   .dlink .dn{font-size:13px}
   .stamp{width:52px;height:52px}
+}
+@media (max-width:768px),(hover:none) and (pointer:coarse){
+  .desktop-only .arrow,.desktop-only .darrow{display:none}
+  .desktop-only .copy-hint{display:inline-flex}
 }
 @media (hover:none){
   .tool:hover,.dlink:hover{background:none}

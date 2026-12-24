@@ -1,4 +1,4 @@
-const CACHE = 'atgarei-v1';
+const CACHE = 'atgarei-v2';
 const SHELL = [
   './',
   './index.html',

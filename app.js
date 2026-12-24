@@ -1,9 +1,20 @@
 (() => {
-  const CACHE_KEY = 'atgarei_sheet_cache_v1';
-  const INSTALL_DISMISSED_KEY = 'atgarei_install_dismissed';
+  const CACHE_KEY = 'atgarei_sheet_cache_v2';
+  const INSTALL_DISMISSED_KEY = 'atgarei_install_dismissed_session';
   const SECTION_ORDER = ['לוחות ומידע', 'טפסי תיקונים', 'הדרכות'];
+  const DAILY_SECTION = 'שגרה יומיומית';
+  const ROLES_SECTION = 'לפי תפקיד';
+  const DESKTOP_BADGE = 'למחשב';
 
   const el = (id) => document.getElementById(id);
+  let toastTimer = null;
+
+  function isMobileOrTouch() {
+    return (
+      window.matchMedia('(max-width: 768px)').matches ||
+      window.matchMedia('(hover: none) and (pointer: coarse)').matches
+    );
+  }
 
   function safeUrl(raw) {
     if (!raw) return '#';
@@ -23,7 +34,69 @@
     return node;
   }
 
-  // RFC 4180 CSV parser supporting quotes, escaped quotes, commas, and Hebrew UTF-8
+  function makeCopyHint() {
+    const span = makeEl('span', 'copy-hint');
+    span.setAttribute('aria-hidden', 'true');
+    span.innerHTML =
+      '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.35"><rect x="5" y="5" width="8.5" height="8.5"/><path d="M11 5V2.5H2.5V11H5"/></svg><span>העתקה</span>';
+    return span;
+  }
+
+  function showToast(message) {
+    const node = el('toast');
+    if (!node) return;
+    node.textContent = message;
+    node.hidden = false;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      node.hidden = true;
+    }, 2800);
+  }
+
+  function copyToClipboard(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+    }
+    return fallbackCopy(text);
+  }
+
+  function fallbackCopy(text) {
+    return new Promise((resolve) => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        ta.style.pointerEvents = 'none';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {}
+      resolve();
+    });
+  }
+
+  function wireDesktopOnlyLink(anchor, url, badges) {
+    const hasDesktopBadge = Array.isArray(badges) && badges.includes(DESKTOP_BADGE);
+    if (!hasDesktopBadge) return false;
+
+    anchor.classList.add('desktop-only');
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+    anchor.addEventListener('click', (e) => {
+      if (!isMobileOrTouch()) return;
+      e.preventDefault();
+      copyToClipboard(url).then(() => {
+        showToast('הקישור הועתק ללוח — לפתיחה במחשב');
+      });
+    });
+    return true;
+  }
+
+  // RFC 4180 CSV parser supporting quotes, escaped quotes, commas, newlines in quotes, and Hebrew UTF-8
   function parseCSV(text) {
     const rows = [];
     let row = [];
@@ -69,6 +142,31 @@
     return rows;
   }
 
+  function parseBadges(raw) {
+    if (!raw) return [];
+    return String(raw)
+      .split(/[,·]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  function splitDescAndNote(raw) {
+    if (!raw) return { desc: '', note: '' };
+    const str = String(raw).trim();
+    const pipeIdx = str.indexOf('|');
+    const nlIdx = str.indexOf('\n');
+    let splitAt = -1;
+    if (pipeIdx >= 0 && nlIdx >= 0) splitAt = Math.min(pipeIdx, nlIdx);
+    else if (pipeIdx >= 0) splitAt = pipeIdx;
+    else if (nlIdx >= 0) splitAt = nlIdx;
+
+    if (splitAt < 0) return { desc: str, note: '' };
+    return {
+      desc: str.slice(0, splitAt).trim(),
+      note: str.slice(splitAt + 1).trim(),
+    };
+  }
+
   function csvToItems(csvText) {
     const rows = parseCSV(csvText);
     if (rows.length < 2) return [];
@@ -80,6 +178,7 @@
     const iTitle = idx(['כותרת', 'title']);
     const iUrl = idx(['קישור', 'url']);
     const iNote = idx(['הערה קצרה', 'הערה', 'note']);
+    const iBadges = idx(['תגיות', 'badges']);
 
     const items = [];
     for (let r = 1; r < rows.length; r++) {
@@ -90,8 +189,9 @@
       const title = iTitle >= 0 ? (cells[iTitle] || '').trim() : '';
       const url = iUrl >= 0 ? (cells[iUrl] || '').trim() : '';
       const note = iNote >= 0 ? (cells[iNote] || '').trim() : '';
+      const badges = iBadges >= 0 ? parseBadges(cells[iBadges] || '') : [];
       if (!section || !title) continue;
-      items.push({ visible: true, section, title, url, note });
+      items.push({ visible: true, section, title, url, note, badges });
     }
     return items;
   }
@@ -102,8 +202,10 @@
     for (const tool of tools) {
       const li = document.createElement('li');
       const a = makeEl('a', 'tool');
-      a.href = safeUrl(tool.url);
+      const url = safeUrl(tool.url);
+      a.href = url;
       a.rel = 'noopener';
+      const isDesktopOnly = wireDesktopOnlyLink(a, url, tool.badges);
 
       a.appendChild(makeEl('span', 'num', tool.num || ''));
       const tWrap = makeEl('div', 'tool-body');
@@ -112,6 +214,7 @@
       if (tool.note) tWrap.appendChild(makeEl('div', 'k', tool.note));
       a.appendChild(tWrap);
       a.appendChild(makeEl('span', 'arrow', '←'));
+      if (isDesktopOnly) a.appendChild(makeCopyHint());
 
       li.appendChild(a);
       list.appendChild(li);
@@ -123,8 +226,10 @@
     wrap.innerHTML = '';
     for (const tool of tools) {
       const a = makeEl('a', 'tool');
-      a.href = safeUrl(tool.url);
+      const url = safeUrl(tool.url);
+      a.href = url;
       a.rel = 'noopener';
+      const isDesktopOnly = wireDesktopOnlyLink(a, url, tool.badges);
 
       const top = makeEl('div', 'role-top');
       top.appendChild(makeEl('span', 'num', tool.num || ''));
@@ -136,6 +241,7 @@
       const titleRow = makeEl('div', 'role-title-row');
       titleRow.appendChild(makeEl('div', 't', tool.title));
       titleRow.appendChild(makeEl('span', 'arrow', '←'));
+      if (isDesktopOnly) titleRow.appendChild(makeCopyHint());
       a.appendChild(titleRow);
 
       if (tool.desc) a.appendChild(makeEl('div', 'd', tool.desc));
@@ -157,6 +263,7 @@
 
     for (const item of items) {
       if (!item || !item.visible || !item.section || !item.title) continue;
+      if (item.section === DAILY_SECTION || item.section === ROLES_SECTION) continue;
       if (item.section === 'הודעה זמנית') {
         notices.push(item);
       } else {
@@ -194,8 +301,10 @@
 
       for (const it of secItems) {
         const a = makeEl('a', 'dlink');
-        a.href = safeUrl(it.url);
+        const url = safeUrl(it.url);
+        a.href = url;
         a.rel = 'noopener';
+        const isDesktopOnly = wireDesktopOnlyLink(a, url, it.badges);
 
         const body = makeEl('div', 'dlink-body');
         body.appendChild(makeEl('span', 'dt', it.title));
@@ -207,6 +316,7 @@
         const arrow = makeEl('span', 'darrow', '←');
         arrow.setAttribute('aria-hidden', 'true');
         a.appendChild(arrow);
+        if (isDesktopOnly) a.appendChild(makeCopyHint());
 
         sec.appendChild(a);
       }
@@ -215,16 +325,44 @@
     }
   }
 
-  function loadDynamic(sheetCfg, demoLinks) {
+  function applySheetItems(items, fallbackCoreTools) {
+    const csvDailyRaw = items.filter((it) => it.visible && it.section === DAILY_SECTION);
+    const csvRolesRaw = items.filter((it) => it.visible && it.section === ROLES_SECTION);
+
+    if (csvDailyRaw.length > 0 || csvRolesRaw.length > 0) {
+      let counter = 1;
+      const toCoreTool = (it, group) => {
+        const { desc, note } = splitDescAndNote(it.note);
+        return {
+          num: String(counter++).padStart(2, '0'),
+          title: it.title,
+          desc,
+          note,
+          url: it.url,
+          group,
+          badges: Array.isArray(it.badges) ? it.badges : [],
+        };
+      };
+      renderDaily(csvDailyRaw.map((it) => toCoreTool(it, 'daily')));
+      renderRoles(csvRolesRaw.map((it) => toCoreTool(it, 'roles')));
+    } else if (Array.isArray(fallbackCoreTools)) {
+      renderDaily(fallbackCoreTools.filter((t) => t.group === 'daily'));
+      renderRoles(fallbackCoreTools.filter((t) => t.group === 'roles'));
+    }
+
+    renderDynamic(items);
+  }
+
+  function loadDynamic(sheetCfg, demoLinks, fallbackCoreTools) {
     const csvUrl = (sheetCfg?.csvUrl || '').trim();
     const useDemoData = Boolean(sheetCfg?.useDemoData);
     const ttlMs = (Number(sheetCfg?.cacheTtlMinutes) || 60) * 60 * 1000;
 
     if (!csvUrl) {
       if (useDemoData && Array.isArray(demoLinks)) {
-        renderDynamic(demoLinks);
+        applySheetItems(demoLinks, fallbackCoreTools);
       } else {
-        renderDynamic([]);
+        applySheetItems([], fallbackCoreTools);
       }
       return;
     }
@@ -237,7 +375,7 @@
         const parsed = JSON.parse(raw);
         if (parsed && parsed.csvUrl === csvUrl && Array.isArray(parsed.items)) {
           cached = parsed;
-          renderDynamic(parsed.items);
+          applySheetItems(parsed.items, fallbackCoreTools);
         }
       }
     } catch {}
@@ -252,13 +390,13 @@
       })
       .then((csvText) => {
         const items = csvToItems(csvText);
-        renderDynamic(items);
+        applySheetItems(items, fallbackCoreTools);
         try {
           localStorage.setItem(CACHE_KEY, JSON.stringify({ csvUrl, ts: Date.now(), items }));
         } catch {}
       })
       .catch(() => {
-        // Keep cached view if available; otherwise stay quiet without breaking page
+        // Keep cached/fallback view quietly without breaking page
       });
   }
 
@@ -302,7 +440,6 @@
       return buf.slice(data.length);
     }
 
-    // [version, dataCapBytes, totalDataCW, ecPerBlock, blocksG1, dcwG1, blocksG2, dcwG2, alignCoords]
     const SPECS = [
       null,
       [1, 17, 19, 7, 1, 19, 0, 0, []],
@@ -342,7 +479,6 @@
       const [ver, , totalDataCW, ecPerBlock, b1, d1, b2, d2, align] = spec;
       const size = ver * 4 + 17;
 
-      // Bitstream: Byte mode (0100), length (8 bits for v1-9, 16 for v10+)
       const bits = [];
       const pushBits = (val, len) => {
         for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
@@ -367,7 +503,6 @@
         dataCW[i] = v;
       }
 
-      // Split blocks & compute RS EC
       const dataBlocks = [];
       const ecBlocks = [];
       let off = 0;
@@ -384,7 +519,6 @@
         ecBlocks.push(rsEncode(blk, ecPerBlock));
       }
 
-      // Interleave
       const codewords = [];
       const maxD = Math.max(d1, d2);
       for (let i = 0; i < maxD; i++) {
@@ -438,7 +572,6 @@
         }
       }
 
-      // Reserve format info
       for (let i = 0; i < 9; i++) {
         if (!func[8][i]) setF(8, i, 0);
         if (!func[i][8]) setF(i, 8, 0);
@@ -447,9 +580,8 @@
         if (!func[8][size - 1 - i]) setF(8, size - 1 - i, 0);
         if (!func[size - 1 - i][8]) setF(size - 1 - i, 8, 0);
       }
-      setF(size - 8, 8, 1); // dark module
+      setF(size - 8, 8, 1);
 
-      // Version info for v >= 7
       if (ver >= 7) {
         const vb = bchVersion(ver);
         for (let i = 0; i < 18; i++) {
@@ -461,7 +593,6 @@
         }
       }
 
-      // Place data bits (mask 0: (r + c) % 2 === 0)
       const allBits = [];
       for (const cw of codewords) {
         for (let b = 7; b >= 0; b--) allBits.push((cw >> b) & 1);
@@ -483,7 +614,6 @@
         up = !up;
       }
 
-      // Write format info for ECC L (01) + Mask 0 (000) => 0b01000
       const fb = bchFormat(0b01000);
       for (let i = 0; i <= 5; i++) setF(8, i, (fb >> i) & 1);
       setF(8, 7, (fb >> 6) & 1);
@@ -535,33 +665,65 @@
     });
   }
 
-  function initInstallPrompt() {
-    const bar = el('install');
-    const textEl = el('installText');
+  function initInstallBanner() {
+    const banner = el('installBanner');
+    const hintEl = el('installHint');
     const btn = el('installBtn');
     const closeBtn = el('installClose');
-    if (!bar) return;
+    if (!banner) return;
 
     const isStandalone =
       window.matchMedia('(display-mode: standalone)').matches ||
       window.navigator.standalone === true;
-    let dismissed = false;
-    try { dismissed = localStorage.getItem(INSTALL_DISMISSED_KEY) === '1'; } catch {}
+    const isMobileEnv =
+      window.matchMedia('(max-width: 768px)').matches ||
+      window.matchMedia('(pointer: coarse)').matches;
 
-    if (isStandalone || dismissed) return;
+    let dismissed = false;
+    try { dismissed = sessionStorage.getItem(INSTALL_DISMISSED_KEY) === '1'; } catch {}
+
+    if (isStandalone || dismissed || !isMobileEnv) return;
+
+    const ua = navigator.userAgent || '';
+    const isInApp = /WhatsApp|Instagram|FBAN|FBAV|FB_IAB|Line\//i.test(ua);
+    const isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
+    const isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+
+    const showHint = (msg) => {
+      hintEl.textContent = msg;
+      hintEl.hidden = false;
+      btn.hidden = true;
+      banner.hidden = false;
+    };
 
     closeBtn.addEventListener('click', () => {
-      bar.hidden = true;
-      try { localStorage.setItem(INSTALL_DISMISSED_KEY, '1'); } catch {}
+      banner.hidden = true;
+      try { sessionStorage.setItem(INSTALL_DISMISSED_KEY, '1'); } catch {}
     });
+
+    if (isInApp) {
+      showHint('להתקנה במסך הבית: פתחו דרך תפריט הדפדפן ב-Chrome או Safari');
+      return;
+    }
+
+    if (isIOS && isSafari) {
+      showHint('לחצו על שיתוף ← הוספה למסך הבית');
+      return;
+    }
+
+    // Default Android / mobile fallback until beforeinstallprompt fires
+    showHint('בתפריט ⋮ ← הוספה למסך הבית');
 
     let deferredPrompt = null;
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredPrompt = e;
-      textEl.textContent = 'הוסיפו את השער למסך הבית לגישה מהירה ב-2 לחיצות';
+      try {
+        if (sessionStorage.getItem(INSTALL_DISMISSED_KEY) === '1') return;
+      } catch {}
+      hintEl.hidden = true;
       btn.hidden = false;
-      bar.hidden = false;
+      banner.hidden = false;
     });
 
     btn.addEventListener('click', async () => {
@@ -569,22 +731,12 @@
       deferredPrompt.prompt();
       try { await deferredPrompt.userChoice; } catch {}
       deferredPrompt = null;
-      bar.hidden = true;
+      banner.hidden = true;
     });
 
     window.addEventListener('appinstalled', () => {
-      bar.hidden = true;
+      banner.hidden = true;
     });
-
-    // iOS Safari 2-step hint
-    const ua = navigator.userAgent;
-    const isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
-    const isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua);
-    if (isIOS && isSafari) {
-      textEl.textContent = 'להוספה למסך הבית: 1. לחצו על כפתור השיתוף · 2. בחרו "הוסף למסך הבית"';
-      btn.hidden = true;
-      bar.hidden = false;
-    }
   }
 
   function registerSW() {
@@ -609,7 +761,7 @@
   async function init() {
     updateEditionDate();
     initQR();
-    initInstallPrompt();
+    initInstallBanner();
     registerSW();
 
     try {
@@ -627,7 +779,7 @@
       renderDaily(tools.filter((t) => t.group === 'daily'));
       renderRoles(tools.filter((t) => t.group === 'roles'));
 
-      loadDynamic(data.dynamicSheet, data.demoDynamicLinks);
+      loadDynamic(data.dynamicSheet, data.demoDynamicLinks, tools);
     } catch (err) {
       console.error('Failed to initialize portal:', err);
     }

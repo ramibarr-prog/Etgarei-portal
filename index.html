@@ -18,6 +18,21 @@
 </head>
 <body>
 <div class="grain" aria-hidden="true"></div>
+
+<aside class="install-banner" id="installBanner" aria-label="התקנה במסך הבית" hidden>
+  <div class="install-inner">
+    <div class="install-copy">
+      <strong class="install-title">התקינו במסך הבית</strong>
+      <span class="install-sub" id="installSub">לכניסה מהירה בלי לחפש את הקישור מחדש</span>
+      <span class="install-hint" id="installHint" hidden></span>
+    </div>
+    <div class="install-controls">
+      <button type="button" class="install-cta" id="installBtn" hidden>להתקנה בנייד</button>
+      <button type="button" class="install-close" id="installClose" aria-label="סגירת הודעת התקנה">×</button>
+    </div>
+  </div>
+</aside>
+
 <div class="page">
 
   <header class="masthead">
@@ -71,15 +86,10 @@
       <img src="./assets/signature.png" alt="" class="stamp" width="64" height="64">
       <span id="colophon">מבית מאחז מטאטא</span>
     </div>
-    <div class="install" id="install" hidden>
-      <div class="install-text" id="installText"></div>
-      <div class="install-actions">
-        <button type="button" id="installBtn" hidden>התקנה</button>
-        <button type="button" id="installClose" aria-label="סגירה">סגירה</button>
-      </div>
-    </div>
   </footer>
 </div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <dialog id="qrDialog" aria-label="קוד QR">
   <form method="dialog" class="qr-card">
