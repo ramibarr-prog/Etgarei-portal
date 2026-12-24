@@ -353,10 +353,14 @@
     renderDynamic(items);
   }
 
+  function buildFreshCsvUrl(baseUrl) {
+    const sep = baseUrl.includes('?') ? '&' : '?';
+    return `${baseUrl}${sep}_t=${Date.now()}`;
+  }
+
   function loadDynamic(sheetCfg, demoLinks, fallbackCoreTools) {
     const csvUrl = (sheetCfg?.csvUrl || '').trim();
     const useDemoData = Boolean(sheetCfg?.useDemoData);
-    const ttlMs = (Number(sheetCfg?.cacheTtlMinutes) || 60) * 60 * 1000;
 
     if (!csvUrl) {
       if (useDemoData && Array.isArray(demoLinks)) {
@@ -367,37 +371,61 @@
       return;
     }
 
-    // Stale-While-Revalidate from localStorage
-    let cached = null;
+    // Stale-While-Revalidate: show cached items immediately if available
+    let lastRawText = null;
     try {
       const raw = localStorage.getItem(CACHE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.csvUrl === csvUrl && Array.isArray(parsed.items)) {
-          cached = parsed;
+          lastRawText = typeof parsed.rawText === 'string' ? parsed.rawText : null;
           applySheetItems(parsed.items, fallbackCoreTools);
         }
       }
     } catch {}
 
-    const isFresh = cached && (Date.now() - cached.ts < ttlMs);
-    if (isFresh) return;
+    let lastFetchAt = 0;
+    let inFlight = false;
+    const REVALIDATE_THROTTLE_MS = 10000;
 
-    fetch(csvUrl, { cache: 'no-cache' })
-      .then((res) => {
-        if (!res.ok) throw new Error(`CSV HTTP ${res.status}`);
-        return res.text();
-      })
-      .then((csvText) => {
-        const items = csvToItems(csvText);
-        applySheetItems(items, fallbackCoreTools);
-        try {
-          localStorage.setItem(CACHE_KEY, JSON.stringify({ csvUrl, ts: Date.now(), items }));
-        } catch {}
-      })
-      .catch(() => {
-        // Keep cached/fallback view quietly without breaking page
-      });
+    const revalidate = (force = false) => {
+      const now = Date.now();
+      if (inFlight) return;
+      if (!force && now - lastFetchAt < REVALIDATE_THROTTLE_MS) return;
+      inFlight = true;
+      lastFetchAt = now;
+
+      fetch(buildFreshCsvUrl(csvUrl), { cache: 'no-store' })
+        .then((res) => {
+          if (!res.ok) throw new Error(`CSV HTTP ${res.status}`);
+          return res.text();
+        })
+        .then((csvText) => {
+          if (lastRawText !== null && csvText === lastRawText) return;
+          lastRawText = csvText;
+          const items = csvToItems(csvText);
+          applySheetItems(items, fallbackCoreTools);
+          try {
+            localStorage.setItem(CACHE_KEY, JSON.stringify({ csvUrl, ts: Date.now(), rawText: csvText, items }));
+          } catch {}
+        })
+        .catch(() => {
+          // Keep cached/fallback view quietly without breaking page
+        })
+        .finally(() => {
+          inFlight = false;
+        });
+    };
+
+    // Always fetch live in the background on load
+    revalidate(true);
+
+    // Revalidate when returning to the portal (throttled to ~10s)
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        revalidate(false);
+      }
+    });
   }
 
   // --- Minimal local QR Code SVG generator (Byte mode, ECC L, Versions 1..10) ---
@@ -740,9 +768,19 @@
   }
 
   function registerSW() {
-    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    }
+    if (!('serviceWorker' in navigator)) return;
+    const okHost = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    if (!okHost) return;
+
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloading) return;
+      reloading = true;
+      location.reload();
+    });
+
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 
   function updateEditionDate() {

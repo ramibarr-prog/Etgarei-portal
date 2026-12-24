@@ -7,7 +7,7 @@
   "dynamicSheet": {
     "csvUrl": "https://docs.google.com/spreadsheets/d/e/2PACX-1vSmF71MvNZ1TvPrLJT_HX31icsNsxXU6VZg5YOLkPTxt_FX-KeGzgKcU3zBF2qY7JVrESvw1ryLtkzM/pub?gid=0&single=true&output=csv",
     "useDemoData": false,
-    "cacheTtlMinutes": 60
+    "cacheTtlMinutes": 0
   },
   "coreTools": [
     {
