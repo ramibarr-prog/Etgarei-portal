@@ -1,4 +1,4 @@
-const CACHE_NAME = 'atgarei-v3';
+const CACHE_NAME = 'atgarei-v4';
 const SHELL = [
   './',
   './index.html',
@@ -7,7 +7,11 @@ const SHELL = [
   './links.json',
   './manifest.json',
   './assets/cover.png',
-  './assets/signature.png'
+  './assets/signature.png',
+  './assets/icon-192.png',
+  './assets/icon-512.png',
+  './assets/icon-maskable-512.png',
+  './assets/apple-touch-icon.png'
 ];
 
 self.addEventListener('install', e => {
