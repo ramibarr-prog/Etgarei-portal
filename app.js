@@ -796,7 +796,31 @@
     }
   }
 
+  function initSplash() {
+    const splash = el('app-splash');
+    if (!splash) return;
+    if (!document.documentElement.classList.contains('has-splash')) {
+      splash.remove();
+      return;
+    }
+
+    const MIN_SPLASH_MS = 850;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const fadeMs = reduced ? 80 : 300;
+    const start = typeof window.__splashStart === 'number' ? window.__splashStart : performance.now();
+    const remaining = Math.max(0, MIN_SPLASH_MS - (performance.now() - start));
+
+    setTimeout(() => {
+      splash.classList.add('is-hiding');
+      setTimeout(() => {
+        splash.remove();
+        document.documentElement.classList.remove('has-splash');
+      }, fadeMs);
+    }, remaining);
+  }
+
   async function init() {
+    initSplash();
     updateEditionDate();
     initQR();
     initInstallBanner();

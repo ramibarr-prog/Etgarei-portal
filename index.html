@@ -9,6 +9,32 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
+<link rel="preload" as="image" href="./assets/icon-512.png">
+<script>
+(function(){
+  window.__splashStart = performance.now();
+  try {
+    var s = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    if (s && !sessionStorage.getItem('atgarei_splash_done')) {
+      document.documentElement.classList.add('has-splash');
+      sessionStorage.setItem('atgarei_splash_done', '1');
+      setTimeout(function(){
+        var n = document.getElementById('app-splash');
+        if (n) n.remove();
+        document.documentElement.classList.remove('has-splash');
+      }, 2500);
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+#app-splash{display:none}
+html.has-splash #app-splash{display:flex;position:fixed;inset:0;z-index:9999;background:#F2EBD9;flex-direction:column;align-items:center;justify-content:center;gap:14px;opacity:1;transition:opacity 300ms ease}
+html.has-splash #app-splash.is-hiding{opacity:0;pointer-events:none}
+#app-splash img{display:block;width:128px;height:128px}
+#app-splash span{font:700 22px/1.2 "Frank Ruhl Libre","David Libre",Georgia,serif;color:#2E4B3D;letter-spacing:.01em}
+@media (prefers-reduced-motion:reduce){html.has-splash #app-splash{transition:opacity 80ms linear}}
+</style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,6 +43,10 @@
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
+<div id="app-splash" aria-hidden="true">
+  <img src="./assets/icon-512.png" width="128" height="128" decoding="sync" fetchpriority="high" alt="">
+  <span>אתגרי העתיד</span>
+</div>
 <div class="grain" aria-hidden="true"></div>
 
 <aside class="install-banner" id="installBanner" aria-label="התקנה במסך הבית" hidden>
