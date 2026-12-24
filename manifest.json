@@ -1,0 +1,15 @@
+{
+  "name": "אתגרי העתיד · שער לצוות",
+  "short_name": "אתגרי העתיד",
+  "description": "שער לצוות — מבית מאחז מטאטא",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F2EBD9",
+  "theme_color": "#F2EBD9",
+  "icons": [
+    { "src": "./assets/signature.png", "sizes": "any", "type": "image/png", "purpose": "any" }
+  ]
+}

@@ -1,0 +1,9 @@
+design-context/
+snapshots/
+scripts/
+STUDIO_BOARD.md
+node_modules/
+package.json
+package-lock.json
+.DS_Store
+Thumbs.db

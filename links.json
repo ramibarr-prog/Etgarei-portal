@@ -1,0 +1,118 @@
+{
+  "portal": {
+    "title": "אתגרי העתיד",
+    "subtitle": "שער לצוות",
+    "colophon": "מבית מאחז מטאטא"
+  },
+  "dynamicSheet": {
+    "csvUrl": "https://docs.google.com/spreadsheets/d/e/2PACX-1vSmF71MvNZ1TvPrLJT_HX31icsNsxXU6VZg5YOLkPTxt_FX-KeGzgKcU3zBF2qY7JVrESvw1ryLtkzM/pub?gid=0&single=true&output=csv",
+    "useDemoData": false,
+    "cacheTtlMinutes": 60
+  },
+  "coreTools": [
+    {
+      "id": "group-transfers",
+      "num": "01",
+      "title": "מעברי קבוצות לימוד",
+      "desc": "דיווח העברת חניך למזכירות",
+      "url": "https://ramibarr-prog.github.io/schoolDashboard/?mode=transfer",
+      "group": "daily",
+      "badges": [],
+      "note": ""
+    },
+    {
+      "id": "accommodations",
+      "num": "02",
+      "title": "התאמות לבחינות",
+      "desc": "איתור התאמות לפי כיתה ומקצוע",
+      "url": "https://ramibarr-prog.github.io/schoolDashboard/accommodations.html",
+      "group": "daily",
+      "badges": [],
+      "note": ""
+    },
+    {
+      "id": "computer-carts",
+      "num": "03",
+      "title": "עגלות מחשבים",
+      "desc": "שריון מחשבים ניידים מכל העגלות",
+      "url": "https://ramibarr-prog.github.io/schoolComputerCart/",
+      "group": "daily",
+      "badges": [],
+      "note": "מפתח אצל: מוחמד, שלמית, יקיר, מיה, רמי"
+    },
+    {
+      "id": "homeroom-audit",
+      "num": "04",
+      "title": "אישור כיתות אם",
+      "desc": "אימות מצבת כיתה למזכירות",
+      "url": "https://ramibarr-prog.github.io/schoolDashboard/?mode=homeroom",
+      "group": "roles",
+      "badges": ["למחנכים"],
+      "note": ""
+    },
+    {
+      "id": "pedagogical-dashboard",
+      "num": "05",
+      "title": "דשבורד פדגוגי",
+      "desc": "סדין שכבתי, סימני דאגה וזכאות",
+      "url": "https://ramibarr-prog.github.io/schoolDashboard/",
+      "group": "roles",
+      "badges": ["לרכזים", "למחשב"],
+      "note": ""
+    },
+    {
+      "id": "voice-exams",
+      "num": "06",
+      "title": "הקראה ובחינה בע״פ",
+      "desc": "הפעלת בחינות בע״פ ובדיקה",
+      "url": "https://voice-exam-9e4c5.web.app",
+      "group": "roles",
+      "badges": ["לרכזים"],
+      "note": ""
+    }
+  ],
+  "demoDynamicLinks": [
+    {
+      "visible": true,
+      "section": "לוחות ומידע",
+      "title": "לוח תורנויות",
+      "url": "#demo",
+      "note": ""
+    },
+    {
+      "visible": true,
+      "section": "לוחות ומידע",
+      "title": "לו״ז בית הספר",
+      "url": "#demo",
+      "note": ""
+    },
+    {
+      "visible": true,
+      "section": "לוחות ומידע",
+      "title": "שיבוץ חדרי מחשבים",
+      "url": "#demo",
+      "note": "קבוע ← יעל · חד־פעמי ← אתי"
+    },
+    {
+      "visible": true,
+      "section": "טפסי תיקונים",
+      "title": "תיקוני חדרים",
+      "url": "#demo",
+      "note": ""
+    },
+    {
+      "visible": true,
+      "section": "טפסי תיקונים",
+      "title": "תיקוני מערכת",
+      "url": "#demo",
+      "note": ""
+    },
+    {
+      "visible": true,
+      "section": "טפסי תיקונים",
+      "title": "תיקוני משו״ב",
+      "url": "#demo",
+      "note": ""
+    }
+  ]
+}

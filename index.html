@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>אתגרי העתיד · שער לצוות</title>
+<meta name="description" content="שער לצוות — כלי העבודה של אתגרי העתיד, מבית מאחז מטאטא">
+<meta name="theme-color" content="#F2EBD9">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./assets/signature.png">
+<link rel="apple-touch-icon" href="./assets/signature.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700;900&family=Heebo:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<div class="page">
+
+  <header class="masthead">
+    <div class="meta-bar">
+      <span id="subtitle">שער לצוות</span>
+      <button class="qr-btn" id="qrBtn" type="button" aria-label="שיתוף באמצעות קוד QR">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3">
+          <rect x="1.5" y="1.5" width="5" height="5"/><rect x="9.5" y="1.5" width="5" height="5"/><rect x="1.5" y="9.5" width="5" height="5"/>
+          <path d="M9.5 9.5h2v2h-2zM13 13h1.5v1.5H13zM12.5 9.5h2" />
+        </svg><span>שיתוף · QR</span>
+      </button>
+    </div>
+    <div class="rule-double" aria-hidden="true"></div>
+    <div class="masthead-row">
+      <h1 id="title">אתגרי העתיד</h1>
+      <div class="edition-box" aria-hidden="true">
+        <span class="ed-kicker">מהדורת צוות · תשפ״ז</span>
+        <span class="ed-main" id="editionDate"></span>
+      </div>
+    </div>
+  </header>
+
+  <aside class="notice" id="notice" hidden></aside>
+
+  <main>
+    <section class="gate">
+      <ol class="index daily" id="daily" aria-label="כלי שגרה"></ol>
+      <figure class="cover">
+        <img src="./assets/cover.png" alt="חצר בית הספר" width="1200" height="900" decoding="async">
+        <figcaption>החצר, בשעת בוקר</figcaption>
+      </figure>
+    </section>
+
+    <div class="rule-double" aria-hidden="true"></div>
+
+    <section class="roles" id="roles" aria-label="כלי תפקיד"></section>
+
+    <section class="dynamic" id="dynamic" aria-label="לוחות וטפסים"></section>
+  </main>
+
+  <footer class="colophon">
+    <div class="rule-thin" aria-hidden="true"></div>
+    <div class="orn" aria-hidden="true">
+      <svg viewBox="0 0 180 12" width="180" height="12" fill="none" stroke="currentColor" stroke-width="1">
+        <line x1="0" y1="6" x2="78" y2="6"/>
+        <polygon points="90,1.5 94.5,6 90,10.5 85.5,6" fill="currentColor" stroke="none"/>
+        <line x1="102" y1="6" x2="180" y2="6"/>
+      </svg>
+    </div>
+    <div class="colophon-row">
+      <img src="./assets/signature.png" alt="" class="stamp" width="64" height="64">
+      <span id="colophon">מבית מאחז מטאטא</span>
+    </div>
+    <div class="install" id="install" hidden>
+      <div class="install-text" id="installText"></div>
+      <div class="install-actions">
+        <button type="button" id="installBtn" hidden>התקנה</button>
+        <button type="button" id="installClose" aria-label="סגירה">סגירה</button>
+      </div>
+    </div>
+  </footer>
+</div>
+
+<dialog id="qrDialog" aria-label="קוד QR">
+  <form method="dialog" class="qr-card">
+    <div class="meta-bar"><span>סרקו כדי לפתוח</span><button class="qr-close" value="close" aria-label="סגירה">סגירה ✕</button></div>
+    <div class="qr-svg" id="qrSvg"></div>
+    <p class="qr-url" id="qrUrl" dir="ltr"></p>
+  </form>
+</dialog>
+
+<script src="./app.js" defer></script>
+</body>
+</html>

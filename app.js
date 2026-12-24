@@ -1,0 +1,637 @@
+(() => {
+  const CACHE_KEY = 'atgarei_sheet_cache_v1';
+  const INSTALL_DISMISSED_KEY = 'atgarei_install_dismissed';
+  const SECTION_ORDER = ['לוחות ומידע', 'טפסי תיקונים', 'הדרכות'];
+
+  const el = (id) => document.getElementById(id);
+
+  function safeUrl(raw) {
+    if (!raw) return '#';
+    const u = String(raw).trim();
+    if (u.startsWith('#') || u.startsWith('/') || u.startsWith('./')) return u;
+    try {
+      const parsed = new URL(u, location.href);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.href;
+    } catch {}
+    return '#';
+  }
+
+  function makeEl(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  // RFC 4180 CSV parser supporting quotes, escaped quotes, commas, and Hebrew UTF-8
+  function parseCSV(text) {
+    const rows = [];
+    let row = [];
+    let field = '';
+    let inQuotes = false;
+    const src = text.replace(/^\uFEFF/, '');
+
+    for (let i = 0; i < src.length; i++) {
+      const ch = src[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (src[i + 1] === '"') {
+            field += '"';
+            i++;
+          } else {
+            inQuotes = false;
+          }
+        } else {
+          field += ch;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        row.push(field.trim());
+        field = '';
+      } else if (ch === '\r') {
+        if (src[i + 1] === '\n') i++;
+        row.push(field.trim());
+        if (row.some((c) => c !== '')) rows.push(row);
+        row = [];
+        field = '';
+      } else if (ch === '\n') {
+        row.push(field.trim());
+        if (row.some((c) => c !== '')) rows.push(row);
+        row = [];
+        field = '';
+      } else {
+        field += ch;
+      }
+    }
+    row.push(field.trim());
+    if (row.some((c) => c !== '')) rows.push(row);
+    return rows;
+  }
+
+  function csvToItems(csvText) {
+    const rows = parseCSV(csvText);
+    if (rows.length < 2) return [];
+    const header = rows[0].map((h) => h.trim());
+    const idx = (names) => header.findIndex((h) => names.includes(h));
+
+    const iVis = idx(['מוצג', 'visible']);
+    const iSec = idx(['מדור', 'section']);
+    const iTitle = idx(['כותרת', 'title']);
+    const iUrl = idx(['קישור', 'url']);
+    const iNote = idx(['הערה קצרה', 'הערה', 'note']);
+
+    const items = [];
+    for (let r = 1; r < rows.length; r++) {
+      const cells = rows[r];
+      const visRaw = iVis >= 0 ? (cells[iVis] || '').trim().toUpperCase() : '';
+      if (visRaw !== 'TRUE') continue;
+      const section = iSec >= 0 ? (cells[iSec] || '').trim() : '';
+      const title = iTitle >= 0 ? (cells[iTitle] || '').trim() : '';
+      const url = iUrl >= 0 ? (cells[iUrl] || '').trim() : '';
+      const note = iNote >= 0 ? (cells[iNote] || '').trim() : '';
+      if (!section || !title) continue;
+      items.push({ visible: true, section, title, url, note });
+    }
+    return items;
+  }
+
+  function renderDaily(tools) {
+    const list = el('daily');
+    list.innerHTML = '';
+    for (const tool of tools) {
+      const li = document.createElement('li');
+      const a = makeEl('a', 'tool');
+      a.href = safeUrl(tool.url);
+      a.rel = 'noopener';
+
+      a.appendChild(makeEl('span', 'num', tool.num || ''));
+      const tWrap = makeEl('div', 'tool-body');
+      tWrap.appendChild(makeEl('div', 't', tool.title));
+      if (tool.desc) tWrap.appendChild(makeEl('div', 'd', tool.desc));
+      if (tool.note) tWrap.appendChild(makeEl('div', 'k', tool.note));
+      a.appendChild(tWrap);
+      a.appendChild(makeEl('span', 'arrow', '←'));
+
+      li.appendChild(a);
+      list.appendChild(li);
+    }
+  }
+
+  function renderRoles(tools) {
+    const wrap = el('roles');
+    wrap.innerHTML = '';
+    for (const tool of tools) {
+      const a = makeEl('a', 'tool');
+      a.href = safeUrl(tool.url);
+      a.rel = 'noopener';
+
+      const top = makeEl('div', 'role-top');
+      top.appendChild(makeEl('span', 'num', tool.num || ''));
+      if (Array.isArray(tool.badges) && tool.badges.length > 0) {
+        top.appendChild(makeEl('span', 'role-tag', tool.badges.join(' · ')));
+      }
+      a.appendChild(top);
+
+      const titleRow = makeEl('div', 'role-title-row');
+      titleRow.appendChild(makeEl('div', 't', tool.title));
+      titleRow.appendChild(makeEl('span', 'arrow', '←'));
+      a.appendChild(titleRow);
+
+      if (tool.desc) a.appendChild(makeEl('div', 'd', tool.desc));
+      if (tool.note) a.appendChild(makeEl('div', 'k', tool.note));
+
+      wrap.appendChild(a);
+    }
+  }
+
+  function renderDynamic(items) {
+    const noticeEl = el('notice');
+    const dynEl = el('dynamic');
+    noticeEl.innerHTML = '';
+    noticeEl.hidden = true;
+    dynEl.innerHTML = '';
+
+    const notices = [];
+    const grouped = new Map();
+
+    for (const item of items) {
+      if (!item || !item.visible || !item.section || !item.title) continue;
+      if (item.section === 'הודעה זמנית') {
+        notices.push(item);
+      } else {
+        if (!grouped.has(item.section)) grouped.set(item.section, []);
+        grouped.get(item.section).push(item);
+      }
+    }
+
+    if (notices.length > 0) {
+      const n = notices[0];
+      noticeEl.appendChild(makeEl('strong', '', 'הודעה זמנית'));
+      if (n.url && n.url.trim() && n.url.trim() !== '#') {
+        const link = makeEl('a', '', n.title);
+        link.href = safeUrl(n.url);
+        link.rel = 'noopener';
+        noticeEl.appendChild(link);
+      } else {
+        noticeEl.appendChild(makeEl('span', '', n.title));
+      }
+      if (n.note) noticeEl.appendChild(makeEl('span', '', n.note));
+      noticeEl.hidden = false;
+    }
+
+    const orderedSections = [
+      ...SECTION_ORDER.filter((s) => grouped.has(s)),
+      ...[...grouped.keys()].filter((s) => !SECTION_ORDER.includes(s))
+    ];
+
+    for (const secName of orderedSections) {
+      const secItems = grouped.get(secName);
+      if (!secItems || secItems.length === 0) continue;
+
+      const sec = makeEl('section', 'dsec');
+      sec.appendChild(makeEl('h2', '', secName));
+
+      for (const it of secItems) {
+        const a = makeEl('a', 'dlink');
+        a.href = safeUrl(it.url);
+        a.rel = 'noopener';
+
+        const body = makeEl('div', 'dlink-body');
+        body.appendChild(makeEl('span', 'dt', it.title));
+        if (it.note && it.note.trim()) {
+          body.appendChild(makeEl('span', 'dn', it.note));
+        }
+        a.appendChild(body);
+
+        const arrow = makeEl('span', 'darrow', '←');
+        arrow.setAttribute('aria-hidden', 'true');
+        a.appendChild(arrow);
+
+        sec.appendChild(a);
+      }
+
+      dynEl.appendChild(sec);
+    }
+  }
+
+  function loadDynamic(sheetCfg, demoLinks) {
+    const csvUrl = (sheetCfg?.csvUrl || '').trim();
+    const useDemoData = Boolean(sheetCfg?.useDemoData);
+    const ttlMs = (Number(sheetCfg?.cacheTtlMinutes) || 60) * 60 * 1000;
+
+    if (!csvUrl) {
+      if (useDemoData && Array.isArray(demoLinks)) {
+        renderDynamic(demoLinks);
+      } else {
+        renderDynamic([]);
+      }
+      return;
+    }
+
+    // Stale-While-Revalidate from localStorage
+    let cached = null;
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.csvUrl === csvUrl && Array.isArray(parsed.items)) {
+          cached = parsed;
+          renderDynamic(parsed.items);
+        }
+      }
+    } catch {}
+
+    const isFresh = cached && (Date.now() - cached.ts < ttlMs);
+    if (isFresh) return;
+
+    fetch(csvUrl, { cache: 'no-cache' })
+      .then((res) => {
+        if (!res.ok) throw new Error(`CSV HTTP ${res.status}`);
+        return res.text();
+      })
+      .then((csvText) => {
+        const items = csvToItems(csvText);
+        renderDynamic(items);
+        try {
+          localStorage.setItem(CACHE_KEY, JSON.stringify({ csvUrl, ts: Date.now(), items }));
+        } catch {}
+      })
+      .catch(() => {
+        // Keep cached view if available; otherwise stay quiet without breaking page
+      });
+  }
+
+  // --- Minimal local QR Code SVG generator (Byte mode, ECC L, Versions 1..10) ---
+  const QR = (() => {
+    const EXP = new Uint8Array(512);
+    const LOG = new Uint8Array(256);
+    for (let i = 0, x = 1; i < 255; i++) {
+      EXP[i] = x;
+      LOG[x] = i;
+      x <<= 1;
+      if (x & 0x100) x ^= 0x11d;
+    }
+    for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+    const gfMul = (a, b) => (a === 0 || b === 0 ? 0 : EXP[LOG[a] + LOG[b]]);
+
+    function polyMul(p, q) {
+      const out = new Uint8Array(p.length + q.length - 1);
+      for (let i = 0; i < p.length; i++) {
+        for (let j = 0; j < q.length; j++) out[i + j] ^= gfMul(p[i], q[j]);
+      }
+      return out;
+    }
+
+    function rsGen(deg) {
+      let p = new Uint8Array([1]);
+      for (let i = 0; i < deg; i++) p = polyMul(p, new Uint8Array([1, EXP[i]]));
+      return p;
+    }
+
+    function rsEncode(data, ecLen) {
+      const gen = rsGen(ecLen);
+      const buf = new Uint8Array(data.length + ecLen);
+      buf.set(data, 0);
+      for (let i = 0; i < data.length; i++) {
+        const factor = buf[i];
+        if (factor === 0) continue;
+        for (let j = 0; j < gen.length; j++) buf[i + j] ^= gfMul(gen[j], factor);
+      }
+      return buf.slice(data.length);
+    }
+
+    // [version, dataCapBytes, totalDataCW, ecPerBlock, blocksG1, dcwG1, blocksG2, dcwG2, alignCoords]
+    const SPECS = [
+      null,
+      [1, 17, 19, 7, 1, 19, 0, 0, []],
+      [2, 32, 34, 10, 1, 34, 0, 0, [6, 18]],
+      [3, 53, 55, 15, 1, 55, 0, 0, [6, 22]],
+      [4, 78, 80, 20, 1, 80, 0, 0, [6, 26]],
+      [5, 106, 108, 26, 1, 108, 0, 0, [6, 30]],
+      [6, 134, 136, 18, 2, 68, 0, 0, [6, 34]],
+      [7, 154, 156, 20, 2, 78, 0, 0, [6, 22, 38]],
+      [8, 192, 194, 24, 2, 97, 0, 0, [6, 24, 42]],
+      [9, 230, 232, 30, 2, 116, 0, 0, [6, 26, 46]],
+      [10, 271, 274, 18, 2, 68, 2, 69, [6, 28, 50]]
+    ];
+
+    function bchFormat(data5) {
+      let d = data5 << 10;
+      const g = 0x537;
+      for (let i = 14; i >= 10; i--) {
+        if ((d >> i) & 1) d ^= g << (i - 10);
+      }
+      return ((data5 << 10) | d) ^ 0x5412;
+    }
+
+    function bchVersion(ver) {
+      let d = ver << 12;
+      const g = 0x1f25;
+      for (let i = 17; i >= 12; i--) {
+        if ((d >> i) & 1) d ^= g << (i - 12);
+      }
+      return (ver << 12) | d;
+    }
+
+    function makeMatrix(text) {
+      const bytes = new TextEncoder().encode(text);
+      const spec = SPECS.slice(1).find((s) => bytes.length <= s[1]);
+      if (!spec) return null;
+      const [ver, , totalDataCW, ecPerBlock, b1, d1, b2, d2, align] = spec;
+      const size = ver * 4 + 17;
+
+      // Bitstream: Byte mode (0100), length (8 bits for v1-9, 16 for v10+)
+      const bits = [];
+      const pushBits = (val, len) => {
+        for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+      };
+      pushBits(0b0100, 4);
+      pushBits(bytes.length, ver <= 9 ? 8 : 16);
+      for (const b of bytes) pushBits(b, 8);
+      const maxBits = totalDataCW * 8;
+      for (let i = 0; i < 4 && bits.length < maxBits; i++) bits.push(0);
+      while (bits.length % 8 !== 0) bits.push(0);
+      const pads = [0xec, 0x11];
+      let pIdx = 0;
+      while (bits.length < maxBits) {
+        pushBits(pads[pIdx % 2], 8);
+        pIdx++;
+      }
+
+      const dataCW = new Uint8Array(totalDataCW);
+      for (let i = 0; i < totalDataCW; i++) {
+        let v = 0;
+        for (let b = 0; b < 8; b++) v = (v << 1) | bits[i * 8 + b];
+        dataCW[i] = v;
+      }
+
+      // Split blocks & compute RS EC
+      const dataBlocks = [];
+      const ecBlocks = [];
+      let off = 0;
+      for (let i = 0; i < b1; i++) {
+        const blk = dataCW.slice(off, off + d1);
+        off += d1;
+        dataBlocks.push(blk);
+        ecBlocks.push(rsEncode(blk, ecPerBlock));
+      }
+      for (let i = 0; i < b2; i++) {
+        const blk = dataCW.slice(off, off + d2);
+        off += d2;
+        dataBlocks.push(blk);
+        ecBlocks.push(rsEncode(blk, ecPerBlock));
+      }
+
+      // Interleave
+      const codewords = [];
+      const maxD = Math.max(d1, d2);
+      for (let i = 0; i < maxD; i++) {
+        for (const blk of dataBlocks) if (i < blk.length) codewords.push(blk[i]);
+      }
+      for (let i = 0; i < ecPerBlock; i++) {
+        for (const blk of ecBlocks) codewords.push(blk[i]);
+      }
+
+      const mod = Array.from({ length: size }, () => new Uint8Array(size));
+      const func = Array.from({ length: size }, () => new Uint8Array(size));
+      const setF = (r, c, v) => {
+        if (r < 0 || c < 0 || r >= size || c >= size) return;
+        mod[r][c] = v ? 1 : 0;
+        func[r][c] = 1;
+      };
+
+      const drawFinder = (r0, c0) => {
+        for (let dr = -1; dr <= 7; dr++) {
+          for (let dc = -1; dc <= 7; dc++) {
+            const rr = r0 + dr;
+            const cc = c0 + dc;
+            if (rr < 0 || cc < 0 || rr >= size || cc >= size) continue;
+            const inOuter = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+            const black =
+              inOuter &&
+              (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4));
+            setF(rr, cc, black ? 1 : 0);
+          }
+        }
+      };
+
+      drawFinder(0, 0);
+      drawFinder(0, size - 7);
+      drawFinder(size - 7, 0);
+
+      for (let i = 8; i < size - 8; i++) {
+        setF(6, i, i % 2 === 0 ? 1 : 0);
+        setF(i, 6, i % 2 === 0 ? 1 : 0);
+      }
+
+      for (const r of align) {
+        for (const c of align) {
+          if (func[r][c]) continue;
+          for (let dr = -2; dr <= 2; dr++) {
+            for (let dc = -2; dc <= 2; dc++) {
+              const black = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
+              setF(r + dr, c + dc, black ? 1 : 0);
+            }
+          }
+        }
+      }
+
+      // Reserve format info
+      for (let i = 0; i < 9; i++) {
+        if (!func[8][i]) setF(8, i, 0);
+        if (!func[i][8]) setF(i, 8, 0);
+      }
+      for (let i = 0; i < 8; i++) {
+        if (!func[8][size - 1 - i]) setF(8, size - 1 - i, 0);
+        if (!func[size - 1 - i][8]) setF(size - 1 - i, 8, 0);
+      }
+      setF(size - 8, 8, 1); // dark module
+
+      // Version info for v >= 7
+      if (ver >= 7) {
+        const vb = bchVersion(ver);
+        for (let i = 0; i < 18; i++) {
+          const bit = (vb >> i) & 1;
+          const a = size - 11 + (i % 3);
+          const b = Math.floor(i / 3);
+          setF(a, b, bit);
+          setF(b, a, bit);
+        }
+      }
+
+      // Place data bits (mask 0: (r + c) % 2 === 0)
+      const allBits = [];
+      for (const cw of codewords) {
+        for (let b = 7; b >= 0; b--) allBits.push((cw >> b) & 1);
+      }
+      let bi = 0;
+      let up = true;
+      for (let c = size - 1; c > 0; c -= 2) {
+        if (c === 6) c--;
+        for (let i = 0; i < size; i++) {
+          const r = up ? size - 1 - i : i;
+          for (let k = 0; k < 2; k++) {
+            const cc = c - k;
+            if (func[r][cc]) continue;
+            const rawBit = bi < allBits.length ? allBits[bi++] : 0;
+            const masked = rawBit ^ ((r + cc) % 2 === 0 ? 1 : 0);
+            mod[r][cc] = masked;
+          }
+        }
+        up = !up;
+      }
+
+      // Write format info for ECC L (01) + Mask 0 (000) => 0b01000
+      const fb = bchFormat(0b01000);
+      for (let i = 0; i <= 5; i++) setF(8, i, (fb >> i) & 1);
+      setF(8, 7, (fb >> 6) & 1);
+      setF(8, 8, (fb >> 7) & 1);
+      setF(7, 8, (fb >> 8) & 1);
+      for (let i = 9; i < 15; i++) setF(14 - i, 8, (fb >> i) & 1);
+
+      for (let i = 0; i < 8; i++) setF(size - 1 - i, 8, (fb >> i) & 1);
+      for (let i = 8; i < 15; i++) setF(8, size - 15 + i, (fb >> i) & 1);
+
+      return mod;
+    }
+
+    function toSVG(text) {
+      const mat = makeMatrix(text);
+      if (!mat) return '<p>הכתובת ארוכה מדי לקוד QR</p>';
+      const n = mat.length;
+      const q = 4;
+      const dim = n + q * 2;
+      let d = '';
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (mat[r][c]) d += `M${c + q},${r + q}h1v1h-1z`;
+        }
+      }
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dim} ${dim}" role="img" aria-label="QR"><rect width="${dim}" height="${dim}" fill="#F2EBD9"/><path d="${d}" fill="#1E2E26"/></svg>`;
+    }
+
+    return { toSVG };
+  })();
+
+  function initQR() {
+    const btn = el('qrBtn');
+    const dialog = el('qrDialog');
+    const svgWrap = el('qrSvg');
+    const urlEl = el('qrUrl');
+    if (!btn || !dialog) return;
+
+    btn.addEventListener('click', () => {
+      const current = location.href;
+      svgWrap.innerHTML = QR.toSVG(current);
+      urlEl.textContent = current;
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', '');
+    });
+
+    dialog.addEventListener('click', (e) => {
+      if (e.target === dialog) dialog.close();
+    });
+  }
+
+  function initInstallPrompt() {
+    const bar = el('install');
+    const textEl = el('installText');
+    const btn = el('installBtn');
+    const closeBtn = el('installClose');
+    if (!bar) return;
+
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
+    let dismissed = false;
+    try { dismissed = localStorage.getItem(INSTALL_DISMISSED_KEY) === '1'; } catch {}
+
+    if (isStandalone || dismissed) return;
+
+    closeBtn.addEventListener('click', () => {
+      bar.hidden = true;
+      try { localStorage.setItem(INSTALL_DISMISSED_KEY, '1'); } catch {}
+    });
+
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      textEl.textContent = 'הוסיפו את השער למסך הבית לגישה מהירה ב-2 לחיצות';
+      btn.hidden = false;
+      bar.hidden = false;
+    });
+
+    btn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      try { await deferredPrompt.userChoice; } catch {}
+      deferredPrompt = null;
+      bar.hidden = true;
+    });
+
+    window.addEventListener('appinstalled', () => {
+      bar.hidden = true;
+    });
+
+    // iOS Safari 2-step hint
+    const ua = navigator.userAgent;
+    const isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
+    const isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua);
+    if (isIOS && isSafari) {
+      textEl.textContent = 'להוספה למסך הבית: 1. לחצו על כפתור השיתוף · 2. בחרו "הוסף למסך הבית"';
+      btn.hidden = true;
+      bar.hidden = false;
+    }
+  }
+
+  function registerSW() {
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  }
+
+  function updateEditionDate() {
+    const node = el('editionDate');
+    if (!node) return;
+    try {
+      const now = new Date();
+      const weekday = new Intl.DateTimeFormat('he-IL', { weekday: 'long' }).format(now);
+      const date = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'long' }).format(now);
+      node.textContent = `${weekday} · ${date}`;
+    } catch {
+      node.textContent = new Date().toLocaleDateString('he-IL');
+    }
+  }
+
+  async function init() {
+    updateEditionDate();
+    initQR();
+    initInstallPrompt();
+    registerSW();
+
+    try {
+      const res = await fetch('./links.json', { cache: 'no-cache' });
+      if (!res.ok) throw new Error(`links.json HTTP ${res.status}`);
+      const data = await res.json();
+
+      if (data.portal) {
+        if (data.portal.title) el('title').textContent = data.portal.title;
+        if (data.portal.subtitle) el('subtitle').textContent = data.portal.subtitle;
+        if (data.portal.colophon) el('colophon').textContent = data.portal.colophon;
+      }
+
+      const tools = Array.isArray(data.coreTools) ? data.coreTools : [];
+      renderDaily(tools.filter((t) => t.group === 'daily'));
+      renderRoles(tools.filter((t) => t.group === 'roles'));
+
+      loadDynamic(data.dynamicSheet, data.demoDynamicLinks);
+    } catch (err) {
+      console.error('Failed to initialize portal:', err);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
